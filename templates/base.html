@@ -140,6 +140,7 @@
             {% if user.profile.is_manager or user.is_superuser %}
             <a href="{% url 'report_revenue_loss' %}" class="{% if request.resolver_match.url_name == 'report_revenue_loss' %}text-coral font-semibold{% else %}text-slate-600{% endif %}">Rev &amp; loss</a>
             <a href="{% url 'report_cost' %}" class="{% if request.resolver_match.url_name == 'report_cost' %}text-coral font-semibold{% else %}text-slate-600{% endif %}">Cost</a>
+            <a href="{% url 'deal_simulator' %}" class="{% if request.resolver_match.url_name == 'deal_simulator' %}text-coral font-semibold{% else %}text-slate-600{% endif %}">Simulator</a>
             {% endif %}
             {% if user.profile.is_supervisor or user.is_superuser %}
             <a href="{% url 'audit_log' %}" class="{% if request.resolver_match.url_name == 'audit_log' %}text-coral font-semibold{% else %}text-slate-600{% endif %}">Audit</a>
@@ -148,6 +149,11 @@
             <a href="{% url 'user_management' %}" class="{% if request.resolver_match.url_name == 'user_management' %}text-coral font-semibold{% else %}text-slate-600{% endif %}">Users</a>
             {% endif %}
             <a href="{% url 'settings' %}" class="{% if request.resolver_match.url_name == 'settings' %}text-coral font-semibold{% else %}text-slate-600{% endif %}">Settings</a>
+            <button type="button" onclick="openGlobalSearch()" title="Quick search (Ctrl+K)" aria-label="Quick search" class="p-1 rounded border border-slate-200 bg-white text-slate-600 hover:text-coral">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                </svg>
+            </button>
             <select id="mobileCurrencySelect" onchange="setAppCurrency(this.value)" aria-label="Currency" class="border border-slate-200 rounded px-1.5 py-0.5 text-[11px] text-slate-700 bg-white font-medium">
                 <option value="USD">USD ($)</option>
                 <option value="EUR">EUR (€)</option>
@@ -169,6 +175,19 @@
                     <span class="font-bold text-sm text-[#243447] tracking-tight">AdventureWorks</span>
                     <span class="text-[10px] font-semibold text-slate-400 ml-1">BI</span>
                 </div>
+            </div>
+
+            <!-- Global Quick Search Trigger (Ctrl/Cmd + K) -->
+            <div class="px-1">
+                <button type="button" onclick="openGlobalSearch()" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-500 hover:border-coral hover:text-coral transition shadow-2xs" style="background-color: var(--theme-card-subtle);">
+                    <span class="flex items-center space-x-2 min-w-0">
+                        <svg class="w-3.5 h-3.5 shrink-0 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                        </svg>
+                        <span class="truncate text-[11px]">Quick search...</span>
+                    </span>
+                    <kbd class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[9px] font-mono text-slate-400 shrink-0">⌘K</kbd>
+                </button>
             </div>
 
             <!-- Workspace Section Label -->
@@ -278,6 +297,36 @@
                     <span class="text-[9px] bg-slate-100 px-1.5 py-0.5 rounded text-slate-500">Locked</span>
                 </div>
                 {% endif %}
+
+                <!-- Interactive Tools -->
+                <div class="pt-3 mt-3 border-t border-slate-100">
+                    <div class="px-2 pb-1.5">
+                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Tools</span>
+                    </div>
+                    {% if user.profile.is_manager or user.is_superuser %}
+                    <a href="{% url 'deal_simulator' %}" class="flex items-center justify-between px-3 py-2 rounded-lg transition {% if request.resolver_match.url_name == 'deal_simulator' %}bg-coral-light text-coral font-semibold{% else %}text-slate-600 hover:bg-slate-50 hover:text-slate-900{% endif %}">
+                        <div class="flex items-center space-x-2.5">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
+                            </svg>
+                            <span>Deal simulator</span>
+                        </div>
+                        {% if request.resolver_match.url_name == 'deal_simulator' %}
+                        <span class="w-1.5 h-1.5 rounded-full bg-coral"></span>
+                        {% endif %}
+                    </a>
+                    {% else %}
+                    <div class="flex items-center justify-between px-3 py-2 rounded-lg text-slate-400 opacity-60 cursor-not-allowed">
+                        <div class="flex items-center space-x-2.5">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
+                            </svg>
+                            <span>Deal simulator</span>
+                        </div>
+                        <span class="text-[9px] bg-slate-100 px-1.5 py-0.5 rounded text-slate-500">Locked</span>
+                    </div>
+                    {% endif %}
+                </div>
 
                 <!-- Preferences (All Authenticated Users) -->
                 <div class="pt-3 mt-3 border-t border-slate-100">
@@ -409,6 +458,26 @@
     </div>
 
     <div id="singleChartPrintSheet" class="hidden"></div>
+
+    {% if user.is_authenticated %}
+    <!-- Global Quick Search Modal (Ctrl/Cmd + K) -->
+    <div id="globalSearchModal" class="hidden fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-4 bg-slate-900/40 backdrop-blur-[2px] print:hidden" role="dialog" aria-modal="true" aria-label="Global quick search" onclick="if (event.target === this) closeGlobalSearch()">
+        <div class="w-full max-w-xl bg-white rounded-2xl border border-[#DCE3EC] shadow-2xl overflow-hidden">
+            <div class="flex items-center gap-2.5 px-4 py-3 border-b border-slate-200">
+                <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                </svg>
+                <input type="text" id="globalSearchInput" autocomplete="off" placeholder="Search products, territories{% if user.profile.is_supervisor or user.is_superuser %}, customers{% endif %}{% if user.profile.is_manager or user.is_superuser %}, vendors{% endif %}, or pages..." class="flex-1 text-sm text-slate-800 bg-transparent focus:outline-none placeholder:text-slate-400">
+                <kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-mono text-slate-500">ESC</kbd>
+            </div>
+            <div id="globalSearchResults" class="max-h-96 overflow-y-auto divide-y divide-slate-100 text-xs"></div>
+            <div class="px-4 py-2 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between text-[10px] text-slate-400">
+                <span>Use <kbd class="px-1 py-0.5 rounded bg-white border border-slate-200 font-mono text-slate-500">↑</kbd> <kbd class="px-1 py-0.5 rounded bg-white border border-slate-200 font-mono text-slate-500">↓</kbd> and <kbd class="px-1 py-0.5 rounded bg-white border border-slate-200 font-mono text-slate-500">Enter</kbd> to jump</span>
+                <span>Role-scoped live SQL search</span>
+            </div>
+        </div>
+    </div>
+    {% endif %}
 
     <style>
         .grid > div {
@@ -1023,12 +1092,327 @@
         if (img.complete) triggerPrint();
     }
 
+    const APP_EXPORT_LOG_URL = "{% url 'log_csv_export' %}";
+    const APP_GLOBAL_SEARCH_URL = "{% url 'global_search_api' %}";
+    const APP_IS_MANAGER = {% if user.is_authenticated %}{% if user.profile.is_manager or user.is_superuser %}true{% else %}false{% endif %}{% else %}false{% endif %};
+    const APP_IS_SUPERVISOR = {% if user.is_authenticated %}{% if user.profile.is_supervisor or user.is_superuser %}true{% else %}false{% endif %}{% else %}false{% endif %};
+    const APP_IS_ADMIN = {% if user.is_authenticated %}{% if user.profile.is_administrator or user.is_superuser %}true{% else %}false{% endif %}{% else %}false{% endif %};
+
+    const QUICK_SEARCH_PAGES = [
+        { label: 'Executive Dashboard', sub: 'Company KPIs, category trends, waterfall & explorer', url: "{% url 'dashboard' %}", allow: true },
+        { label: 'Sales Report', sub: 'Monthly sales trend, categories, territories & products', url: "{% url 'report_sales' %}", allow: true },
+        { label: 'Customer Profile', sub: 'B2B vs. B2C revenue split, buyer profile & accounts', url: "{% url 'report_customers' %}", allow: APP_IS_SUPERVISOR },
+        { label: 'Revenue & Loss', sub: 'Gross-to-net bridge, discounts & factory scrap', url: "{% url 'report_revenue_loss' %}", allow: APP_IS_MANAGER },
+        { label: 'Cost & Margins', sub: 'Category margins, manufacturing cost drivers & vendors', url: "{% url 'report_cost' %}", allow: APP_IS_MANAGER },
+        { label: 'Deal & Pricing Simulator', sub: 'Interactive what-if discount, price & break-even tool', url: "{% url 'deal_simulator' %}", allow: APP_IS_MANAGER },
+        { label: 'Audit Log', sub: 'Report views, exports, edits & blocked attempts', url: "{% url 'audit_log' %}", allow: APP_IS_SUPERVISOR },
+        { label: 'Users & Roles', sub: 'Manage user accounts and 4-tier RBAC permissions', url: "{% url 'user_management' %}", allow: APP_IS_ADMIN },
+        { label: 'Settings', sub: 'Customize your personal interface and chart colors', url: "{% url 'settings' %}", allow: true },
+    ].filter(p => p.allow);
+
+    function escapeHtmlAttr(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function csvEscapeCell(val) {
+        const s = String(val ?? '').replace(/\r?\n/g, ' ');
+        if (/[",]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+        return s;
+    }
+
+    function exportRowsToCsv({ module, tab, columns, rows, searchQuery = '' }) {
+        if (!Array.isArray(columns) || !columns.length) return;
+        const safeRows = Array.isArray(rows) ? rows : [];
+        const header = columns.map(c => csvEscapeCell(c.label || c.key)).join(',');
+        const body = safeRows.map(row =>
+            columns.map(col => {
+                const formatted = typeof col.fmt === 'function' ? col.fmt(row[col.key]) : (row[col.key] ?? '');
+                return csvEscapeCell(formatted);
+            }).join(',')
+        );
+        const csvContent = '\uFEFF' + [header, ...body].join('\r\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const currCode = getCurrency().code;
+        const slugTab = String(tab || 'table').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'table';
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `adventureworks_${module}_${slugTab}_${currCode}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+        if (APP_USER_AUTHENTICATED && typeof fetch === 'function') {
+            const meta = document.querySelector('meta[name="csrf-token"]');
+            const csrf = meta ? meta.content : '';
+            fetch(APP_EXPORT_LOG_URL, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+                body: JSON.stringify({
+                    module,
+                    tab,
+                    row_count: safeRows.length,
+                    currency: currCode,
+                    search_query: searchQuery || ''
+                })
+            }).catch(() => {});
+        }
+    }
+
+    function exportCurrentReportTable() {
+        if (!window._activeTableExport) return;
+        exportRowsToCsv(window._activeTableExport);
+    }
+
+    function applyUrlSearchParam({ searchInputId, switchTabFn, validTabs = [], renderFn }) {
+        try {
+            const params = new URLSearchParams(window.location.search);
+            const tab = params.get('tab');
+            const q = params.get('q');
+            if (tab && typeof switchTabFn === 'function' && (!validTabs.length || validTabs.includes(tab))) {
+                switchTabFn(tab);
+            }
+            if (q && searchInputId) {
+                const input = document.getElementById(searchInputId);
+                if (input) {
+                    input.value = q;
+                    if (typeof renderFn === 'function') renderFn();
+                    setTimeout(() => {
+                        if (typeof input.scrollIntoView === 'function') {
+                            input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }
+                    }, 120);
+                }
+            }
+        } catch (e) {}
+    }
+
+    // Global Quick Search (Ctrl/Cmd + K) controller
+    let _gsDebounce = null;
+    let _gsSelectedIdx = -1;
+    let _gsController = null;
+
+    function openGlobalSearch() {
+        const modal = document.getElementById('globalSearchModal');
+        const input = document.getElementById('globalSearchInput');
+        if (!modal || !input) return;
+        modal.classList.remove('hidden');
+        input.value = '';
+        _gsSelectedIdx = -1;
+        renderGlobalSearchResults('', null, false);
+        setTimeout(() => input.focus(), 20);
+    }
+
+    function closeGlobalSearch() {
+        const modal = document.getElementById('globalSearchModal');
+        if (modal) modal.classList.add('hidden');
+    }
+
+    function updateGlobalSearchHighlight() {
+        const items = document.querySelectorAll('#globalSearchResults .gs-item');
+        items.forEach((el, idx) => {
+            if (idx === _gsSelectedIdx) {
+                el.classList.add('bg-coral-light', 'text-coral');
+                if (typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' });
+            } else {
+                el.classList.remove('bg-coral-light', 'text-coral');
+            }
+        });
+    }
+
+    function renderGlobalSearchResults(query, dbData, loading) {
+        const box = document.getElementById('globalSearchResults');
+        if (!box) return;
+        const q = (query || '').trim().toLowerCase();
+        const sections = [];
+
+        const matchedPages = QUICK_SEARCH_PAGES.filter(p =>
+            !q || p.label.toLowerCase().includes(q) || p.sub.toLowerCase().includes(q)
+        );
+        if (matchedPages.length) {
+            sections.push(`
+                <div class="p-2">
+                    <div class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Pages &amp; Tools</div>
+                    ${matchedPages.map(p => `
+                        <a href="${p.url}" class="gs-item flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-slate-50 transition">
+                            <div class="min-w-0">
+                                <div class="font-semibold text-slate-800">${escapeHtmlAttr(p.label)}</div>
+                                <div class="text-[11px] text-slate-400 truncate">${escapeHtmlAttr(p.sub)}</div>
+                            </div>
+                            <span class="text-[10px] text-slate-400 shrink-0 ml-2">Jump →</span>
+                        </a>
+                    `).join('')}
+                </div>
+            `);
+        }
+
+        if (loading) {
+            sections.push(`<div class="px-4 py-3 text-slate-400 text-center">Searching AdventureWorks2019...</div>`);
+        } else if (dbData) {
+            const prods = dbData.products || [];
+            if (prods.length) {
+                sections.push(`
+                    <div class="p-2">
+                        <div class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Products</div>
+                        ${prods.map(p => {
+                            const salesUrl = "{% url 'report_sales' %}?q=" + encodeURIComponent(p.ProductName || '');
+                            const simUrl = "{% url 'deal_simulator' %}?product=" + encodeURIComponent(p.ProductID || '');
+                            return `
+                                <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-50 transition">
+                                    <a href="${salesUrl}" class="gs-item flex-1 min-w-0 py-0.5">
+                                        <div class="font-semibold text-slate-800 truncate">${escapeHtmlAttr(p.ProductName)}</div>
+                                        <div class="text-[10px] text-slate-400">${escapeHtmlAttr(p.Category)} · ${escapeHtmlAttr(p.ProductNumber || '')} · List ${fmtCurrDec(p.ListPrice)}</div>
+                                    </a>
+                                    ${APP_IS_MANAGER ? `<a href="${simUrl}" class="px-2 py-1 rounded-md bg-coral-light text-coral border border-coral-border text-[10px] font-semibold hover:bg-coral hover:text-white transition shrink-0">Simulate</a>` : ''}
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `);
+            }
+
+            const terrs = dbData.territories || [];
+            if (terrs.length) {
+                sections.push(`
+                    <div class="p-2">
+                        <div class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Territories</div>
+                        ${terrs.map(t => {
+                            const url = "{% url 'report_sales' %}?tab=territories&q=" + encodeURIComponent(t.TerritoryName || '');
+                            return `
+                                <a href="${url}" class="gs-item flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-slate-50 transition">
+                                    <div class="min-w-0">
+                                        <div class="font-semibold text-slate-800">${escapeHtmlAttr(t.TerritoryName)}</div>
+                                        <div class="text-[10px] text-slate-400">${escapeHtmlAttr(t.TerritoryGroup || '')} · ${Number(t.TotalOrders || 0).toLocaleString()} orders</div>
+                                    </div>
+                                    <span class="font-mono text-[11px] font-semibold text-slate-700 shrink-0 ml-2">${fmtCurrCompact(t.TotalRevenue)}</span>
+                                </a>
+                            `;
+                        }).join('')}
+                    </div>
+                `);
+            }
+
+            const custs = dbData.customers || [];
+            if (custs.length) {
+                sections.push(`
+                    <div class="p-2">
+                        <div class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Customers</div>
+                        ${custs.map(c => {
+                            const url = "{% url 'report_customers' %}?tab=accounts&q=" + encodeURIComponent(c.CustomerName || '');
+                            return `
+                                <a href="${url}" class="gs-item flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-slate-50 transition">
+                                    <div class="min-w-0">
+                                        <div class="font-semibold text-slate-800 truncate">${escapeHtmlAttr(c.CustomerName)}</div>
+                                        <div class="text-[10px] text-slate-400">${escapeHtmlAttr(c.CustomerType || '')} · ${Number(c.Orders || 0).toLocaleString()} orders</div>
+                                    </div>
+                                    <span class="font-mono text-[11px] font-semibold text-slate-700 shrink-0 ml-2">${fmtCurrCompact(c.TotalSpent)}</span>
+                                </a>
+                            `;
+                        }).join('')}
+                    </div>
+                `);
+            }
+
+            const vends = dbData.vendors || [];
+            if (vends.length) {
+                sections.push(`
+                    <div class="p-2">
+                        <div class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Vendors</div>
+                        ${vends.map(v => {
+                            const url = "{% url 'report_cost' %}?tab=vendors&q=" + encodeURIComponent(v.VendorName || '');
+                            return `
+                                <a href="${url}" class="gs-item flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-slate-50 transition">
+                                    <div class="min-w-0">
+                                        <div class="font-semibold text-slate-800 truncate">${escapeHtmlAttr(v.VendorName)}</div>
+                                        <div class="text-[10px] text-slate-400">${Number(v.PurchaseOrdersCount || 0).toLocaleString()} purchase orders</div>
+                                    </div>
+                                    <span class="font-mono text-[11px] font-semibold text-slate-700 shrink-0 ml-2">${fmtCurrCompact(v.TotalSpent)}</span>
+                                </a>
+                            `;
+                        }).join('')}
+                    </div>
+                `);
+            }
+        }
+
+        if (!sections.length) {
+            box.innerHTML = `<div class="px-4 py-6 text-center text-slate-400">No matches found for "<strong>${escapeHtmlAttr(query)}</strong>".</div>`;
+        } else {
+            box.innerHTML = sections.join('');
+        }
+        _gsSelectedIdx = -1;
+    }
+
+    document.addEventListener('keydown', (e) => {
+        if (!APP_USER_AUTHENTICATED) return;
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+            e.preventDefault();
+            const modal = document.getElementById('globalSearchModal');
+            if (modal && !modal.classList.contains('hidden')) closeGlobalSearch();
+            else openGlobalSearch();
+            return;
+        }
+        const modal = document.getElementById('globalSearchModal');
+        if (!modal || modal.classList.contains('hidden')) return;
+        if (e.key === 'Escape') {
+            closeGlobalSearch();
+            return;
+        }
+        const items = document.querySelectorAll('#globalSearchResults .gs-item');
+        if (!items.length) return;
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            _gsSelectedIdx = (_gsSelectedIdx + 1) % items.length;
+            updateGlobalSearchHighlight();
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            _gsSelectedIdx = (_gsSelectedIdx <= 0 ? items.length - 1 : _gsSelectedIdx - 1);
+            updateGlobalSearchHighlight();
+        } else if (e.key === 'Enter' && _gsSelectedIdx >= 0 && items[_gsSelectedIdx]) {
+            e.preventDefault();
+            items[_gsSelectedIdx].click();
+        }
+    });
+
     window.addEventListener('afterprint', clearSingleChartPrint);
 
     document.addEventListener('DOMContentLoaded', () => {
         syncColorSchemeUI();
         syncCurrencyUI();
         setTimeout(syncKpiTitles, 60);
+
+        const gsInput = document.getElementById('globalSearchInput');
+        if (gsInput) {
+            gsInput.addEventListener('input', () => {
+                const q = gsInput.value.trim();
+                clearTimeout(_gsDebounce);
+                if (q.length < 2) {
+                    renderGlobalSearchResults(q, null, false);
+                    return;
+                }
+                renderGlobalSearchResults(q, null, true);
+                _gsDebounce = setTimeout(() => {
+                    if (_gsController && typeof _gsController.abort === 'function') _gsController.abort();
+                    _gsController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                    const opts = _gsController ? { signal: _gsController.signal, credentials: 'same-origin' } : { credentials: 'same-origin' };
+                    fetch(`${APP_GLOBAL_SEARCH_URL}?q=${encodeURIComponent(q)}`, opts)
+                        .then(r => r.json())
+                        .then(data => {
+                            if (gsInput.value.trim() === q) {
+                                renderGlobalSearchResults(q, data.results || {}, false);
+                            }
+                        })
+                        .catch(() => {});
+                }, 220);
+            });
+        }
         document.querySelectorAll('main canvas').forEach(canvas => {
             if (canvas.dataset && canvas.dataset.noPrint === '1') return;
             const card = canvas.closest('.bg-white');

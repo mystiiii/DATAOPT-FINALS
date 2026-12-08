@@ -23,20 +23,21 @@
         </div>
     </div>
 
-    <form method="post" id="colorSettingsForm" class="space-y-6">
+    <form method="post" id="colorSettingsForm" class="space-y-6" onsubmit="return validateColorSettingsSubmit()">
         {% csrf_token %}
         <input type="hidden" name="action" id="settingsActionInput" value="save">
-        <input type="hidden" name="color_scheme" id="colorSchemeInput" value="{{ profile.color_scheme|default:'slate-blue' }}">
+        <input type="hidden" name="color_scheme" id="colorSchemeInput" value="{% if profile.color_scheme == 'custom' and active_preset_id %}saved:{{ active_preset_id }}{% else %}{{ profile.color_scheme|default:'slate-blue' }}{% endif %}">
+        <input type="hidden" name="preset_id" id="deletePresetIdInput" value="">
 
         <!-- Quick Presets -->
         <div class="bg-white p-5 rounded-xl border border-[#DCE3EC] shadow-sm space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                     <h2 class="text-sm font-bold text-slate-900">Quick starting presets</h2>
-                    <p class="text-[11px] text-slate-400">Pick a preset directly or click one to load its colors into the pickers below and customize freely</p>
+                    <p class="text-[11px] text-slate-400">Pick a built-in or saved preset, or customize the colors below and name it to add it here</p>
                 </div>
                 <span id="activeModeBadge" class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-coral-light text-coral border border-coral-border">
-                    {% if profile.color_scheme == 'custom' %}Custom Palette{% else %}{{ profile.get_color_scheme_display }}{% endif %}
+                    {% if profile.color_scheme == 'custom' and profile.active_preset %}{{ profile.active_preset.name }}{% elif profile.color_scheme == 'custom' %}Custom Palette{% else %}{{ profile.get_color_scheme_display }}{% endif %}
                 </span>
             </div>
 
@@ -110,6 +111,24 @@
                         <div class="text-[10px] text-slate-400">Low-glare warm canvas</div>
                     </div>
                 </button>
+
+                {% for sp in saved_presets %}
+                <div role="button" tabindex="0" onclick="selectSavedPreset({{ sp.id }})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectSavedPreset({{ sp.id }});}" data-preset-card="saved:{{ sp.id }}"
+                    class="preset-card relative group text-left p-3 rounded-xl border border-slate-200 hover:border-coral transition space-y-2 cursor-pointer focus:outline-none">
+                    <button type="button" onclick="event.stopPropagation(); deleteSavedPreset({{ sp.id }}, '{{ sp.name|escapejs }}')" title="Remove saved preset" aria-label="Remove {{ sp.name }}"
+                        class="absolute top-2 right-2 w-5 h-5 rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center text-xs transition">&times;</button>
+                    <div class="flex items-center gap-1.5 pr-4">
+                        <span class="w-4 h-4 rounded-full border border-slate-200" style="background:{{ sp.colors.accent|default:'#2F6396' }}"></span>
+                        <span class="w-4 h-4 rounded-full border border-slate-200" style="background:{{ sp.colors.primary|default:'#4A89C7' }}"></span>
+                        <span class="w-4 h-4 rounded-full border border-slate-200" style="background:{{ sp.colors.positive|default:'#3E9B8C' }}"></span>
+                        <span class="w-4 h-4 rounded-full border border-slate-200" style="background:{{ sp.colors.negative|default:'#C9657B' }}"></span>
+                    </div>
+                    <div>
+                        <div class="text-xs font-bold text-slate-900 truncate pr-3">{{ sp.name }}</div>
+                        <div class="text-[10px] text-coral font-medium">My saved preset</div>
+                    </div>
+                </div>
+                {% endfor %}
             </div>
         </div>
 
@@ -248,12 +267,16 @@
 
         <!-- Live Preview + Save / Reset Actions -->
         <div class="bg-white p-5 rounded-xl border border-[#DCE3EC] shadow-sm space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div>
                     <h2 class="text-sm font-bold text-slate-900">Live preview</h2>
-                    <p class="text-[11px] text-slate-400">Preview updates immediately as you pick colors; click Save to keep your palette across all reports</p>
+                    <p class="text-[11px] text-slate-400">Preview updates immediately as you pick colors; saved custom palettes are added to Quick starting presets</p>
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <div id="presetNameWrap" class="{% if profile.color_scheme != 'custom' %}hidden{% endif %} flex flex-col">
+                        <input type="text" name="preset_name" id="presetNameInput" maxlength="60" value="{% if profile.active_preset %}{{ profile.active_preset.name }}{% endif %}" placeholder="Name your color scheme..." oninput="document.getElementById('presetNameError').classList.add('hidden')" class="px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 w-52 focus:outline-none focus:ring-2 focus:ring-coral/30 focus:border-coral">
+                        <span id="presetNameError" class="hidden text-[10px] text-rose-600 font-medium mt-0.5">Please enter a name to save this preset.</span>
+                    </div>
                     <button type="submit" onclick="document.getElementById('settingsActionInput').value='reset'" class="px-3.5 py-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold transition">
                         Reset to Default
                     </button>
@@ -285,8 +308,14 @@
 {% endblock %}
 
 {% block scripts %}
+{{ saved_presets_json|json_script:"savedColorPresetsData" }}
 <script>
 const COLOR_KEYS = ['accent', 'canvas', 'card', 'text', 'primary', 'anchor', 'positive', 'secondary', 'warning', 'negative'];
+let SAVED_PRESETS = [];
+try {
+    const spNode = document.getElementById('savedColorPresetsData');
+    if (spNode && spNode.textContent) SAVED_PRESETS = JSON.parse(spNode.textContent) || [];
+} catch (e) {}
 let previewChart = null;
 
 function readPickers() {
@@ -308,18 +337,29 @@ function populatePickersFromPalette(pal) {
     });
 }
 
-function highlightActivePreset(code) {
+function highlightActivePreset(code, customLabel) {
     document.querySelectorAll('.preset-card').forEach(card => {
         const active = card.dataset.presetCard === code;
         card.className = active
-            ? 'preset-card text-left p-3 rounded-xl border-2 border-coral bg-coral-light/60 transition space-y-2 focus:outline-none shadow-sm'
-            : 'preset-card text-left p-3 rounded-xl border border-slate-200 hover:border-coral transition space-y-2 focus:outline-none';
+            ? 'preset-card relative group text-left p-3 rounded-xl border-2 border-coral bg-coral-light/60 transition space-y-2 cursor-pointer focus:outline-none shadow-sm'
+            : 'preset-card relative group text-left p-3 rounded-xl border border-slate-200 hover:border-coral transition space-y-2 cursor-pointer focus:outline-none';
     });
     const badge = document.getElementById('activeModeBadge');
     if (badge) {
-        badge.textContent = code === 'custom'
-            ? 'Custom Palette'
-            : (THEME_CONFIG[code] ? THEME_CONFIG[code].name : 'Classic Slate');
+        if (customLabel) {
+            badge.textContent = customLabel;
+        } else if (code === 'custom') {
+            badge.textContent = 'Custom Palette';
+        } else if (THEME_CONFIG[code]) {
+            badge.textContent = THEME_CONFIG[code].name;
+        } else {
+            badge.textContent = 'Classic Slate';
+        }
+    }
+    const nameWrap = document.getElementById('presetNameWrap');
+    if (nameWrap) {
+        if (code === 'custom') nameWrap.classList.remove('hidden');
+        else nameWrap.classList.add('hidden');
     }
 }
 
@@ -370,11 +410,45 @@ function selectPreset(code) {
     renderPreviewChart();
 }
 
+function selectSavedPreset(presetId) {
+    const found = SAVED_PRESETS.find(p => String(p.id) === String(presetId));
+    if (!found) return;
+    document.getElementById('colorSchemeInput').value = 'saved:' + found.id;
+    const nameInp = document.getElementById('presetNameInput');
+    if (nameInp) nameInp.value = found.name;
+    populatePickersFromPalette(found.colors);
+    highlightActivePreset('saved:' + found.id, found.name);
+    previewCustomColors(found.colors);
+    renderPreviewChart();
+}
+
+function deleteSavedPreset(presetId, presetName) {
+    document.getElementById('settingsActionInput').value = 'delete_preset';
+    document.getElementById('deletePresetIdInput').value = String(presetId);
+    document.getElementById('colorSettingsForm').submit();
+}
+
 function onCustomColorInput() {
     document.getElementById('colorSchemeInput').value = 'custom';
     highlightActivePreset('custom');
     previewCustomColors(readPickers());
     renderPreviewChart();
+}
+
+function validateColorSettingsSubmit() {
+    const action = document.getElementById('settingsActionInput').value;
+    if (action !== 'save') return true;
+    const scheme = document.getElementById('colorSchemeInput').value;
+    if (scheme === 'custom') {
+        const nameInp = document.getElementById('presetNameInput');
+        const errEl = document.getElementById('presetNameError');
+        if (!nameInp || !nameInp.value.trim()) {
+            if (errEl) errEl.classList.remove('hidden');
+            if (nameInp) nameInp.focus();
+            return false;
+        }
+    }
+    return true;
 }
 
 window.onThemeChange = () => {
@@ -383,10 +457,19 @@ window.onThemeChange = () => {
 
 document.addEventListener('DOMContentLoaded', () => {
     const initialScheme = document.getElementById('colorSchemeInput').value || 'slate-blue';
-    if (initialScheme !== 'custom' && THEME_CONFIG[initialScheme]) {
+    if (initialScheme.startsWith('saved:')) {
+        const sid = initialScheme.split(':')[1];
+        const found = SAVED_PRESETS.find(p => String(p.id) === String(sid));
+        if (found) {
+            populatePickersFromPalette(found.colors);
+            highlightActivePreset(initialScheme, found.name);
+        }
+    } else if (initialScheme !== 'custom' && THEME_CONFIG[initialScheme]) {
         populatePickersFromPalette(THEME_CONFIG[initialScheme]);
+        highlightActivePreset(initialScheme);
+    } else {
+        highlightActivePreset(initialScheme);
     }
-    highlightActivePreset(initialScheme);
 
     COLOR_KEYS.forEach(k => {
         const picker = document.getElementById('picker_' + k);

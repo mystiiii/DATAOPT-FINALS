@@ -1,8 +1,9 @@
+from unittest.mock import patch
 from django.test import TestCase, Client
 from django.contrib.auth.models import User, Group
 from django.contrib.admin.models import LogEntry
 from django.urls import reverse
-from accounts.models import UserProfile, Role, ColorScheme
+from accounts.models import UserProfile, Role, ColorScheme, SavedColorPreset
 from governance.models import SavedReportPreset, ReportAnnotation, AuditLog
 
 
@@ -211,11 +212,22 @@ class RBACTestCase(TestCase):
             user_obj = User.objects.get(username=uname)
             self.assertEqual(user_obj.profile.color_scheme, scheme)
 
-        # Employee saves fully custom hex colors via Settings form
+        # Employee attempting to save custom colors WITHOUT a name is rejected
         self.client.login(username='employee', password='Password123!')
+        unnamed_post = self.client.post(reverse('settings'), {
+            'action': 'save',
+            'color_scheme': ColorScheme.CUSTOM,
+            'preset_name': '',
+            'color_accent': '#1A6B8A',
+        })
+        self.assertEqual(unnamed_post.status_code, 302)
+        self.assertFalse(SavedColorPreset.objects.filter(user=self.employee_user).exists())
+
+        # Employee saves a named custom palette -> added to Quick starting presets and applied
         custom_post = self.client.post(reverse('settings'), {
             'action': 'save',
             'color_scheme': ColorScheme.CUSTOM,
+            'preset_name': 'Ocean Breeze',
             'color_accent': '#1A6B8A',
             'color_canvas': '#F2F6F8',
             'color_card': '#FFFFFF',
@@ -229,14 +241,30 @@ class RBACTestCase(TestCase):
         })
         self.assertEqual(custom_post.status_code, 302)
         self.employee_user.profile.refresh_from_db()
+        saved_preset = SavedColorPreset.objects.get(user=self.employee_user, name='Ocean Breeze')
         self.assertEqual(self.employee_user.profile.color_scheme, ColorScheme.CUSTOM)
+        self.assertEqual(self.employee_user.profile.active_preset, saved_preset)
         self.assertEqual(self.employee_user.profile.custom_colors['accent'], '#1A6B8A')
         self.assertEqual(self.employee_user.profile.custom_colors['primary'], '#2E86AB')
 
-        # Rendered Settings page includes data-theme="custom" and serialized custom colors JSON
+        # Rendered Settings page displays named preset inside Quick starting presets
         settings_html = self.client.get(reverse('settings')).content.decode()
         self.assertIn('data-theme="custom"', settings_html)
-        self.assertIn('#1A6B8A', settings_html)
+        self.assertIn('Ocean Breeze', settings_html)
+        self.assertIn(f'data-preset-card="saved:{saved_preset.id}"', settings_html)
+
+        # Switching to a built-in preset and then re-applying the saved preset by saved:<id> works
+        self.client.post(reverse('settings'), {'action': 'save', 'color_scheme': ColorScheme.FOREST_SAGE})
+        self.client.post(reverse('settings'), {'action': 'save', 'color_scheme': f'saved:{saved_preset.id}'})
+        self.employee_user.profile.refresh_from_db()
+        self.assertEqual(self.employee_user.profile.color_scheme, ColorScheme.CUSTOM)
+        self.assertEqual(self.employee_user.profile.active_preset, saved_preset)
+
+        # Deleting the active saved preset removes it and restores Classic Slate
+        self.client.post(reverse('settings'), {'action': 'delete_preset', 'preset_id': saved_preset.id})
+        self.assertFalse(SavedColorPreset.objects.filter(pk=saved_preset.id).exists())
+        self.employee_user.profile.refresh_from_db()
+        self.assertEqual(self.employee_user.profile.color_scheme, ColorScheme.SLATE_BLUE)
 
         # Reset returns Employee to default Classic Slate
         reset_res = self.client.post(reverse('settings'), {'action': 'reset'})
@@ -252,3 +280,154 @@ class RBACTestCase(TestCase):
             content_type='application/json',
         )
         self.assertEqual(bad_res.status_code, 400)
+
+    @patch('reports.views.simulator_service.get_simulator_products')
+    def test_deal_simulator_rbac_and_render(self, mock_products):
+        """Deal & Pricing Simulator is restricted to Managers and Administrators."""
+        mock_products.return_value = [
+            {
+                'ProductID': 771,
+                'ProductName': 'Mountain-100 Silver, 38',
+                'ProductNumber': 'BK-M82S-38',
+                'Category': 'Bikes',
+                'Subcategory': 'Mountain Bikes',
+                'ListPrice': 3399.99,
+                'StandardCost': 1912.15,
+                'UnitsSold': 250,
+                'GrossSales': 849997.50,
+                'DiscountLoss': 12000.00,
+                'NetRevenue': 837997.50,
+                'AvgDiscountPct': 1.41,
+                'AvgRealizedPrice': 3351.99,
+                'TotalScrappedQty': 5,
+                'ScrapRatePct': 1.2,
+            }
+        ]
+
+        # Anonymous redirects to login
+        self.assertEqual(self.client.get(reverse('deal_simulator')).status_code, 302)
+
+        # Employee & Supervisor are denied (403)
+        for uname in ['employee', 'supervisor']:
+            self.client.login(username=uname, password='Password123!')
+            self.assertEqual(self.client.get(reverse('deal_simulator')).status_code, 403)
+
+        # Manager & Administrator succeed and log VIEW
+        for uname in ['manager', 'admin']:
+            self.client.login(username=uname, password='Password123!')
+            res = self.client.get(reverse('deal_simulator') + '?product=771')
+            self.assertEqual(res.status_code, 200)
+            html = res.content.decode()
+            self.assertIn('Deal &amp; Pricing Simulator', html)
+            self.assertIn('Mountain-100 Silver, 38', html)
+        self.assertTrue(AuditLog.objects.filter(action='VIEW', module='simulator', username_snapshot='manager').exists())
+
+    def test_csv_export_audit_logging_and_rbac(self):
+        """CSV export audit endpoint enforces module RBAC and logs EXPORT / ACCESS_DENIED."""
+        # Employee can export sales & dashboard, denied cost & customers
+        self.client.login(username='employee', password='Password123!')
+        ok_res = self.client.post(
+            reverse('log_csv_export'),
+            data='{"module": "sales", "tab": "top", "row_count": 25, "currency": "PHP", "search_query": "Bike"}',
+            content_type='application/json',
+        )
+        self.assertEqual(ok_res.status_code, 200)
+        self.assertTrue(AuditLog.objects.filter(action='EXPORT', module='sales', username_snapshot='employee').exists())
+
+        denied_res = self.client.post(
+            reverse('log_csv_export'),
+            data='{"module": "cost", "tab": "margins", "row_count": 10, "currency": "USD"}',
+            content_type='application/json',
+        )
+        self.assertEqual(denied_res.status_code, 403)
+        self.assertTrue(AuditLog.objects.filter(action='ACCESS_DENIED', module='cost', username_snapshot='employee').exists())
+
+        # Supervisor can export customers, denied cost
+        self.client.login(username='supervisor', password='Password123!')
+        self.assertEqual(
+            self.client.post(
+                reverse('log_csv_export'),
+                data='{"module": "customers", "tab": "accounts", "row_count": 12, "currency": "EUR"}',
+                content_type='application/json',
+            ).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse('log_csv_export'),
+                data='{"module": "cost", "tab": "vendors", "row_count": 5, "currency": "USD"}',
+                content_type='application/json',
+            ).status_code,
+            403,
+        )
+
+        # Manager can export cost, revenue_loss, and simulator
+        self.client.login(username='manager', password='Password123!')
+        for mod in ['cost', 'revenue_loss', 'simulator']:
+            self.assertEqual(
+                self.client.post(
+                    reverse('log_csv_export'),
+                    data=f'{{"module": "{mod}", "tab": "test", "row_count": 8, "currency": "USD"}}',
+                    content_type='application/json',
+                ).status_code,
+                200,
+            )
+
+    @patch('reports.views.simulator_service.search_entities')
+    def test_global_quick_search_api_role_scoping(self, mock_search):
+        """Global Quick Search API passes strict RBAC flags for every role."""
+        mock_search.return_value = {
+            'products': [{'ProductID': 771, 'ProductName': 'Mountain-100', 'ProductNumber': 'BK-M82', 'Category': 'Bikes', 'ListPrice': 3399.99}],
+            'territories': [],
+            'customers': [],
+            'vendors': [],
+        }
+
+        # Anonymous redirects to login
+        self.assertEqual(self.client.get(reverse('global_search_api') + '?q=Bike').status_code, 302)
+
+        # Employee: is_supervisor=False, is_manager=False
+        self.client.login(username='employee', password='Password123!')
+        r_short = self.client.get(reverse('global_search_api') + '?q=a')
+        self.assertEqual(r_short.status_code, 200)
+        self.assertEqual(r_short.json()['results']['products'], [])
+        mock_search.assert_not_called()
+
+        r_emp = self.client.get(reverse('global_search_api') + '?q=Mountain')
+        self.assertEqual(r_emp.status_code, 200)
+        self.assertEqual(len(r_emp.json()['results']['products']), 1)
+        mock_search.assert_called_with('Mountain', is_supervisor=False, is_manager=False)
+
+        # Supervisor: is_supervisor=True, is_manager=False
+        self.client.login(username='supervisor', password='Password123!')
+        self.client.get(reverse('global_search_api') + '?q=Roger')
+        mock_search.assert_called_with('Roger', is_supervisor=True, is_manager=False)
+
+        # Manager: is_supervisor=True, is_manager=True
+        self.client.login(username='manager', password='Password123!')
+        self.client.get(reverse('global_search_api') + '?q=Superior')
+        mock_search.assert_called_with('Superior', is_supervisor=True, is_manager=True)
+
+    @patch('reports.views.customer_service.get_customer_demographics_breakdown', return_value=[])
+    @patch('reports.views.customer_service.get_customer_trends_by_year', return_value=[])
+    @patch('reports.views.customer_service.get_purchase_frequency_buckets', return_value=[])
+    @patch('reports.views.customer_service.get_country_customer_distribution', return_value=[])
+    @patch('reports.views.customer_service.get_customer_geographic_distribution', return_value=[])
+    @patch('reports.views.customer_service.get_customer_type_breakdown', return_value=[])
+    @patch('reports.views.customer_service.search_customers_by_name')
+    @patch('reports.views.customer_service.get_top_customers')
+    def test_customer_deep_link_merges_non_top_100_customer(self, mock_top, mock_search, *_):
+        """Opening /reports/customers/?q=Roger+Lengel merges matching non-top-100 customers into table data."""
+        mock_top.return_value = [
+            {'CustomerID': 29818, 'CustomerName': 'Roger Harui', 'CustomerType': 'Store (B2B)', 'Orders': 12, 'TotalSpent': 989184.08},
+        ]
+        mock_search.return_value = [
+            {'CustomerID': 11042, 'CustomerName': 'Roger Lengel', 'CustomerType': 'Individual (B2C)', 'Orders': 2, 'TotalSpent': 4250.50},
+        ]
+        self.client.login(username='manager', password='Password123!')
+        res = self.client.get(reverse('report_customers') + '?tab=accounts&q=Roger%20Lengel')
+        self.assertEqual(res.status_code, 200)
+        html = res.content.decode()
+        self.assertIn('Roger Lengel', html)
+        self.assertIn('Roger Harui', html)
+        mock_search.assert_called_once_with('Roger Lengel', limit=50)

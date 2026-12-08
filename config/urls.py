@@ -20,12 +20,15 @@ urlpatterns = [
     path('settings/', account_views.settings_view, name='settings'),
     path('preferences/color-scheme/', account_views.update_color_scheme_view, name='update_color_scheme'),
 
-    # Dashboard & Reports
+    # Dashboard, Reports & Interactive Tools
     path('', report_views.dashboard_view, name='dashboard'),
     path('reports/sales/', report_views.sales_report_view, name='report_sales'),
     path('reports/customers/', report_views.customer_report_view, name='report_customers'),
     path('reports/revenue-loss/', report_views.revenue_loss_report_view, name='report_revenue_loss'),
     path('reports/cost/', report_views.cost_report_view, name='report_cost'),
+    path('tools/simulator/', report_views.deal_simulator_view, name='deal_simulator'),
+    path('reports/export-log/', report_views.log_csv_export_view, name='log_csv_export'),
+    path('api/search/', report_views.global_search_api_view, name='global_search_api'),
 
     # Presets & Annotations Governance
     path('presets/save/', report_views.save_preset_view, name='save_preset'),

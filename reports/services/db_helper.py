@@ -90,7 +90,8 @@ def execute_query(sql, params=None):
         conn = get_connection()
         with conn.cursor() as cursor:
             if params:
-                cursor.execute(sql, params)
+                exec_sql = sql.replace('?', '%s') if type(conn).__module__.startswith('pymssql') else sql
+                cursor.execute(exec_sql, params)
             else:
                 cursor.execute(sql)
             if not cursor.description:

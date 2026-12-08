@@ -52,6 +52,7 @@ class DataQualityLog(models.Model):
 class AuditLog(models.Model):
     ACTION_CHOICES = [
         ('VIEW', 'View'),
+        ('EXPORT', 'Exported'),
         ('LOGIN', 'Login'),
         ('LOGOUT', 'Logout'),
         ('CREATE', 'Create'),

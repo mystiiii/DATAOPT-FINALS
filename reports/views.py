@@ -1,6 +1,7 @@
 import json
 from decimal import Decimal
 from datetime import date, datetime
+from django.http import JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
@@ -9,7 +10,7 @@ from django.views.decorators.http import require_POST
 from accounts.decorators import role_required
 from accounts.models import Role
 from governance.models import SavedReportPreset, ReportAnnotation, DataQualityLog, log_audit_event
-from .services import sales_service, customer_service, revenue_loss_service, cost_service
+from .services import sales_service, customer_service, revenue_loss_service, cost_service, simulator_service
 from .services.db_helper import DatabaseConnectionError
 
 
@@ -256,6 +257,14 @@ def customer_report_view(request):
 
     try:
         top_customers = customer_service.get_top_customers(100) or []
+        search_q = (request.GET.get('q') or '').strip()
+        if len(search_q) >= 2:
+            matched_customers = customer_service.search_customers_by_name(search_q, limit=50) or []
+            seen_ids = {c.get('CustomerID') for c in top_customers}
+            for mc in matched_customers:
+                if mc.get('CustomerID') not in seen_ids:
+                    top_customers.append(mc)
+                    seen_ids.add(mc.get('CustomerID'))
         customer_types = customer_service.get_customer_type_breakdown() or []
         geo_distribution = customer_service.get_customer_geographic_distribution(50) or []
         country_geo = customer_service.get_country_customer_distribution() or []
@@ -535,3 +544,100 @@ def delete_annotation_view(request, annotation_id):
     )
     messages.success(request, f"Note '{title}' deleted.")
     return redirect(f'report_{module}')
+
+
+@login_required
+@role_required([Role.ADMINISTRATOR, Role.MANAGER])
+def deal_simulator_view(request):
+    """Interactive Deal, Pricing & What-If Profit Simulator backed by live AdventureWorks2019 product data."""
+    role_ctx = _get_role_context(request.user)
+    db_error = None
+    products = []
+    initial_product_id = (request.GET.get('product') or '').strip()
+
+    try:
+        products = simulator_service.get_simulator_products() or []
+    except DatabaseConnectionError as e:
+        db_error = str(e)
+
+    log_audit_event(
+        request.user, 'VIEW', 'Tool',
+        module='simulator',
+        details='Opened Deal & Pricing Simulator.'
+    )
+
+    return render(request, 'reports/deal_simulator.html', {
+        **role_ctx,
+        'db_error': db_error,
+        'products_json': serialize_for_json(products),
+        'product_count': len(products),
+        'initial_product_id': initial_product_id,
+    })
+
+
+@login_required
+@require_POST
+def log_csv_export_view(request):
+    """Records CSV table exports in the Audit Log after enforcing role-scoped module permissions."""
+    role_ctx = _get_role_context(request.user)
+    try:
+        payload = json.loads(request.body.decode('utf-8') or '{}')
+    except (ValueError, UnicodeDecodeError):
+        return JsonResponse({'ok': False, 'error': 'Invalid JSON payload.'}, status=400)
+
+    module = str(payload.get('module') or '').strip().lower()
+    tab = str(payload.get('tab') or 'table').strip()[:80]
+    currency = str(payload.get('currency') or 'USD').strip().upper()[:10]
+    search_query = str(payload.get('search_query') or '').strip()[:100]
+    try:
+        row_count = max(0, int(payload.get('row_count') or 0))
+    except (TypeError, ValueError):
+        row_count = 0
+
+    allowed_view_modules = {'dashboard', 'sales'}
+    if role_ctx['is_supervisor']:
+        allowed_view_modules.add('customers')
+    if role_ctx['is_manager']:
+        allowed_view_modules.update({'revenue_loss', 'cost', 'simulator'})
+
+    if module not in allowed_view_modules:
+        log_audit_event(
+            request.user, 'ACCESS_DENIED', 'CSV Export',
+            module=module or 'unknown',
+            details=f"Role '{role_ctx['role']}' attempted CSV export audit on restricted module '{module}'."
+        )
+        return JsonResponse({'ok': False, 'error': 'Not authorized to export this module.'}, status=403)
+
+    filter_note = f" (search: '{search_query}')" if search_query else ''
+    details = f"Exported {row_count} row(s) from {module} [{tab}] as CSV in {currency}{filter_note}."
+    log_audit_event(
+        request.user, 'EXPORT', 'CSV Export',
+        module=module,
+        details=details,
+    )
+    return JsonResponse({'ok': True, 'module': module, 'row_count': row_count})
+
+
+@login_required
+def global_search_api_view(request):
+    """Role-scoped live search endpoint for the Global Quick Search (Ctrl/Cmd + K) modal."""
+    role_ctx = _get_role_context(request.user)
+    query = (request.GET.get('q') or '').strip()
+    if len(query) < 2:
+        return JsonResponse({'ok': True, 'query': query, 'results': {'products': [], 'territories': [], 'customers': [], 'vendors': []}})
+
+    try:
+        raw_results = simulator_service.search_entities(
+            query,
+            is_supervisor=role_ctx['is_supervisor'],
+            is_manager=role_ctx['is_manager'],
+        )
+        clean_results = json.loads(serialize_for_json(raw_results))
+        return JsonResponse({'ok': True, 'query': query, 'results': clean_results})
+    except DatabaseConnectionError as e:
+        return JsonResponse({
+            'ok': False,
+            'query': query,
+            'results': {'products': [], 'territories': [], 'customers': [], 'vendors': []},
+            'db_error': str(e),
+        })

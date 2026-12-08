@@ -33,6 +33,7 @@
                 <select name="action" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 font-medium text-slate-700">
                     <option value="all" {% if action_filter == 'all' %}selected{% endif %}>All actions</option>
                     <option value="VIEW" {% if action_filter == 'VIEW' %}selected{% endif %}>Viewed</option>
+                    <option value="EXPORT" {% if action_filter == 'EXPORT' %}selected{% endif %}>Exported</option>
                     <option value="LOGIN" {% if action_filter == 'LOGIN' %}selected{% endif %}>Signed in</option>
                     <option value="LOGOUT" {% if action_filter == 'LOGOUT' %}selected{% endif %}>Signed out</option>
                     <option value="CREATE" {% if action_filter == 'CREATE' %}selected{% endif %}>Created</option>
@@ -47,6 +48,7 @@
                     <option value="customers" {% if module_filter == 'customers' %}selected{% endif %}>Customers</option>
                     <option value="revenue_loss" {% if module_filter == 'revenue_loss' %}selected{% endif %}>Revenue &amp; loss</option>
                     <option value="cost" {% if module_filter == 'cost' %}selected{% endif %}>Cost</option>
+                    <option value="simulator" {% if module_filter == 'simulator' %}selected{% endif %}>Deal simulator</option>
                     <option value="auth" {% if module_filter == 'auth' %}selected{% endif %}>Auth / Session</option>
                 </select>
                 <button type="submit" class="px-3 py-1.5 rounded-lg bg-coral hover:bg-coral-hover text-white font-semibold transition">Filter</button>
@@ -83,7 +85,7 @@
                             </div>
                         </td>
                         <td class="px-3.5 py-2.5 whitespace-nowrap">
-                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold {% if log.action == 'ACCESS_DENIED' %}bg-rose-50 text-rose-700 border border-rose-200{% elif log.action == 'DELETE' %}bg-amber-50 text-amber-700 border border-amber-200{% elif log.action == 'EDIT' %}bg-blue-50 text-blue-700 border border-blue-200{% elif log.action == 'VIEW' %}bg-indigo-50 text-indigo-700 border border-indigo-200{% elif log.action == 'LOGIN' or log.action == 'LOGOUT' %}bg-slate-100 text-slate-700 border border-slate-200{% else %}bg-emerald-50 text-emerald-700 border border-emerald-200{% endif %}">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold {% if log.action == 'ACCESS_DENIED' %}bg-rose-50 text-rose-700 border border-rose-200{% elif log.action == 'DELETE' %}bg-amber-50 text-amber-700 border border-amber-200{% elif log.action == 'EDIT' %}bg-blue-50 text-blue-700 border border-blue-200{% elif log.action == 'EXPORT' %}bg-teal-50 text-teal-700 border border-teal-200{% elif log.action == 'VIEW' %}bg-indigo-50 text-indigo-700 border border-indigo-200{% elif log.action == 'LOGIN' or log.action == 'LOGOUT' %}bg-slate-100 text-slate-700 border border-slate-200{% else %}bg-emerald-50 text-emerald-700 border border-emerald-200{% endif %}">
                                 {{ log.get_action_display }}
                             </span>
                         </td>

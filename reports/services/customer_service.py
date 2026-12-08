@@ -17,6 +17,29 @@ def get_top_customers(limit=10):
     """
     return execute_query(sql)
 
+
+def search_customers_by_name(query, limit=50):
+    term = (query or '').strip()
+    if len(term) < 2:
+        return []
+    like_val = f"%{term}%"
+    sql = f"""
+    SELECT TOP ({int(limit)})
+        c.CustomerID,
+        COALESCE(p.FirstName + ' ' + p.LastName, s.Name) AS CustomerName,
+        CASE WHEN c.StoreID IS NOT NULL THEN 'Store (B2B)' ELSE 'Individual (B2C)' END AS CustomerType,
+        COUNT(soh.SalesOrderID) AS Orders,
+        SUM(soh.TotalDue) AS TotalSpent
+    FROM Sales.Customer c
+    JOIN Sales.SalesOrderHeader soh ON soh.CustomerID = c.CustomerID
+    LEFT JOIN Person.Person p ON p.BusinessEntityID = c.PersonID
+    LEFT JOIN Sales.Store s ON s.BusinessEntityID = c.StoreID
+    WHERE (p.FirstName + ' ' + p.LastName) LIKE ? OR s.Name LIKE ?
+    GROUP BY c.CustomerID, p.FirstName, p.LastName, s.Name, c.StoreID
+    ORDER BY TotalSpent DESC;
+    """
+    return execute_query(sql, (like_val, like_val))
+
 def get_customer_type_breakdown():
     sql = """
     SELECT

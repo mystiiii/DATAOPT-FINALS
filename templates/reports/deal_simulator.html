@@ -1,0 +1,590 @@
+{% extends 'base.html' %}
+
+{% block title %}Deal & Pricing Simulator | AdventureWorks BI{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Page Header -->
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center pb-4 border-b border-[#DCE3EC] gap-3">
+        <div class="flex items-center space-x-3">
+            <div class="w-9 h-9 rounded-xl bg-coral-light text-coral flex items-center justify-center shrink-0 border border-coral-border">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold text-slate-900 tracking-tight">Deal &amp; Pricing Simulator</h1>
+                <p class="text-xs text-slate-500">Test prices, promo discounts, and order quantities on live AdventureWorks products before offering a deal</p>
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs print:hidden">
+            <button type="button" onclick="exportSimulatorScenarioCsv()" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium flex items-center space-x-1.5 transition shadow-sm">
+                <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                </svg>
+                <span>Export CSV</span>
+            </button>
+            <button type="button" onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-coral hover:bg-coral-hover text-white font-medium flex items-center space-x-1.5 transition shadow-sm">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
+                </svg>
+                <span>Print Deal Sheet</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Workbench Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- Left Column: Product Picker & Interactive Sliders (5 cols) -->
+        <div class="lg:col-span-5 bg-white p-5 rounded-xl border border-[#DCE3EC] shadow-sm space-y-5">
+            <!-- Step 1: Select Product -->
+            <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-bold text-slate-900">1. Choose a product</h2>
+                    <button type="button" onclick="pickRiskyProduct()" class="text-[11px] font-semibold text-coral hover:underline print:hidden">Pick thin-margin SKU</button>
+                </div>
+
+                <!-- Category Filter Pills -->
+                <div class="flex flex-wrap gap-1.5 text-[11px] print:hidden">
+                    <button type="button" onclick="setSimCat('all')" data-simcat="all" class="simcat-pill px-2.5 py-1 rounded-full bg-coral text-white font-semibold transition">All</button>
+                    <button type="button" onclick="setSimCat('Bikes')" data-simcat="Bikes" class="simcat-pill px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 transition">Bikes</button>
+                    <button type="button" onclick="setSimCat('Components')" data-simcat="Components" class="simcat-pill px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 transition">Components</button>
+                    <button type="button" onclick="setSimCat('Clothing')" data-simcat="Clothing" class="simcat-pill px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 transition">Clothing</button>
+                    <button type="button" onclick="setSimCat('Accessories')" data-simcat="Accessories" class="simcat-pill px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 transition">Accessories</button>
+                </div>
+
+                <!-- Quick Filter Input + Dropdown -->
+                <div class="space-y-2 print:hidden">
+                    <input type="text" id="simProductSearch" oninput="filterSimProductOptions()" placeholder="Filter products by name or SKU..." class="w-full px-3 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-700 focus:outline-none focus:ring-1 focus:ring-coral">
+                    <select id="simProductSelect" onchange="onSimProductChange(this.value)" class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-800 focus:outline-none focus:ring-1 focus:ring-coral cursor-pointer">
+                        <option value="">Loading products...</option>
+                    </select>
+                </div>
+
+                <!-- Selected Product Baseline Facts -->
+                <div class="p-3 rounded-xl border border-slate-100 grid grid-cols-3 gap-2 text-center" style="background-color: var(--theme-card-subtle);">
+                    <div>
+                        <div class="text-[10px] text-slate-400 font-medium">List Price</div>
+                        <div id="simBasePrice" class="text-xs font-bold tabular-nums text-slate-900 mt-0.5">$0.00</div>
+                    </div>
+                    <div>
+                        <div class="text-[10px] text-slate-400 font-medium">Unit Cost</div>
+                        <div id="simBaseCost" class="text-xs font-bold tabular-nums text-slate-900 mt-0.5">$0.00</div>
+                    </div>
+                    <div>
+                        <div class="text-[10px] text-slate-400 font-medium">Hist. Units</div>
+                        <div id="simBaseUnits" class="text-xs font-bold tabular-nums text-slate-900 mt-0.5">0</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 2: Sliders -->
+            <div class="space-y-4 pt-3 border-t border-slate-100">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-bold text-slate-900">2. Adjust deal terms</h2>
+                    <button type="button" onclick="applySimPreset('baseline')" class="text-[11px] font-medium text-slate-500 hover:text-coral transition print:hidden">Reset sliders</button>
+                </div>
+
+                <!-- Price Change Slider -->
+                <div class="space-y-1.5">
+                    <div class="flex items-center justify-between text-xs">
+                        <label for="simPricePct" class="font-semibold text-slate-700">Price adjustment</label>
+                        <span class="font-mono font-bold text-slate-900"><span id="simPricePctLabel">0%</span> · <span id="simNewPriceLabel">$0.00</span></span>
+                    </div>
+                    <input type="range" id="simPricePct" min="-40" max="40" step="1" value="0" oninput="recalcSimulator()" class="w-full accent-coral cursor-pointer">
+                    <div class="flex justify-between text-[10px] text-slate-400">
+                        <span>-40%</span><span>Current List</span><span>+40%</span>
+                    </div>
+                </div>
+
+                <!-- Discount Slider -->
+                <div class="space-y-1.5">
+                    <div class="flex items-center justify-between text-xs">
+                        <label for="simDiscountPct" class="font-semibold text-slate-700">Deal / promo discount</label>
+                        <span class="font-mono font-bold text-slate-900"><span id="simDiscountLabel">0%</span> <span id="simSafeHint" class="text-[10px] font-normal text-slate-400">(max safe: 0%)</span></span>
+                    </div>
+                    <input type="range" id="simDiscountPct" min="0" max="60" step="0.5" value="0" oninput="recalcSimulator()" class="w-full accent-coral cursor-pointer">
+                    <div class="flex justify-between text-[10px] text-slate-400">
+                        <span>0%</span><span>20%</span><span>40%</span><span>60%</span>
+                    </div>
+                </div>
+
+                <!-- Order Quantity -->
+                <div class="space-y-1.5">
+                    <div class="flex items-center justify-between text-xs">
+                        <label for="simQtyInput" class="font-semibold text-slate-700">Deal quantity (units)</label>
+                        <button type="button" onclick="useHistoricalQty()" class="text-[10px] font-semibold text-coral hover:underline print:hidden">Use historical volume</button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="range" id="simQtySlider" min="1" max="500" step="1" value="50" oninput="syncQtyFromSlider(this.value)" class="flex-1 accent-coral cursor-pointer">
+                        <input type="number" id="simQtyInput" min="1" max="100000" step="1" value="50" oninput="syncQtyFromInput(this.value)" class="w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-mono font-bold text-right text-slate-800 focus:outline-none focus:ring-1 focus:ring-coral">
+                    </div>
+                </div>
+
+                <!-- Cost / Scrap Reduction Slider -->
+                <div class="space-y-1.5">
+                    <div class="flex items-center justify-between text-xs">
+                        <label for="simCostPct" class="font-semibold text-slate-700">Cost / scrap optimization</label>
+                        <span class="font-mono font-bold text-slate-900"><span id="simCostPctLabel">0%</span> · <span id="simNewCostLabel">$0.00</span></span>
+                    </div>
+                    <input type="range" id="simCostPct" min="-30" max="20" step="1" value="0" oninput="recalcSimulator()" class="w-full accent-coral cursor-pointer">
+                    <div class="flex justify-between text-[10px] text-slate-400">
+                        <span>-30% lower cost</span><span>Current Cost</span><span>+20% higher</span>
+                    </div>
+                </div>
+
+                <!-- Quick One-Click Test Scenarios -->
+                <div class="pt-2 border-t border-slate-100 space-y-2 print:hidden">
+                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Quick scenarios</span>
+                    <div class="flex flex-wrap gap-1.5 text-[11px]">
+                        <button type="button" onclick="applySimPreset('bulk10')" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:border-coral hover:text-coral transition font-medium">10% Bulk Deal</button>
+                        <button type="button" onclick="applySimPreset('promo25')" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:border-coral hover:text-coral transition font-medium">25% Flash Sale</button>
+                        <button type="button" onclick="applySimPreset('clearance45')" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:border-coral hover:text-coral transition font-medium">45% Clearance Test</button>
+                        <button type="button" onclick="applySimPreset('costCut15')" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:border-coral hover:text-coral transition font-medium">-15% Cost Savings</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Verdict, KPIs, Chart & Breakdown (7 cols) -->
+        <div class="lg:col-span-7 space-y-5">
+            <!-- Traffic-Light Deal Verdict Banner -->
+            <div id="simVerdictBanner" class="p-4 rounded-xl border shadow-sm flex items-start gap-3 transition">
+                <div id="simVerdictIcon" class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 font-bold text-sm">✓</div>
+                <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 id="simVerdictTitle" class="text-sm font-bold">Safe &amp; Profitable Deal</h2>
+                        <span id="simVerdictMarginPill" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums">0.0% margin</span>
+                    </div>
+                    <p id="simVerdictBody" class="text-xs mt-1 leading-relaxed">Select a product and adjust sliders to test profit impact.</p>
+                </div>
+            </div>
+
+            <!-- 4 Simulator KPI Output Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+                <div class="bg-white p-4 rounded-xl border border-[#DCE3EC] shadow-sm">
+                    <div class="text-[11px] font-medium text-slate-500">Deal net revenue</div>
+                    <div id="simKpiRev" class="text-lg font-bold tabular-nums break-words text-slate-900 mt-1.5">$0</div>
+                    <div id="simKpiRevDelta" class="text-[11px] text-slate-500 mt-1">vs. baseline: $0</div>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-[#DCE3EC] shadow-sm">
+                    <div class="text-[11px] font-medium text-slate-500">Projected profit</div>
+                    <div id="simKpiProfit" class="text-lg font-bold tabular-nums break-words text-emerald-700 mt-1.5">$0</div>
+                    <div id="simKpiProfitDelta" class="text-[11px] text-slate-500 mt-1">vs. baseline: $0</div>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-[#DCE3EC] shadow-sm">
+                    <div class="text-[11px] font-medium text-slate-500">Max safe discount</div>
+                    <div id="simKpiMaxDisc" class="text-lg font-bold tabular-nums text-slate-900 mt-1.5">0.0%</div>
+                    <div class="text-[11px] text-slate-500 mt-1">Before selling at a loss</div>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-[#DCE3EC] shadow-sm">
+                    <div class="text-[11px] font-medium text-slate-500">Break-even units</div>
+                    <div id="simKpiBreakeven" class="text-lg font-bold tabular-nums text-slate-900 mt-1.5">0</div>
+                    <div id="simKpiBreakevenSub" class="text-[11px] text-slate-500 mt-1">To match baseline profit</div>
+                </div>
+            </div>
+
+            <!-- Chart: Baseline vs Simulated Financial Comparison -->
+            <div class="bg-white p-5 rounded-xl border border-[#DCE3EC] shadow-sm space-y-3">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <h2 class="text-sm font-bold text-slate-900">Baseline vs. simulated deal P&amp;L</h2>
+                        <p id="simChartSubtitle" class="text-[11px] text-slate-400">Side-by-side comparison for the selected product and order quantity</p>
+                    </div>
+                </div>
+                <div class="h-60">
+                    <canvas id="simComparisonChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Before vs After Financial Breakdown Table -->
+            <div class="bg-white p-5 rounded-xl border border-[#DCE3EC] shadow-sm space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-bold text-slate-900">Before vs. after deal breakdown</h2>
+                    <span id="simSelectedSkuTag" class="text-[11px] font-mono text-slate-500">-</span>
+                </div>
+                <div class="overflow-x-auto rounded-lg border border-slate-200">
+                    <table class="min-w-full divide-y divide-slate-200 text-xs">
+                        <thead class="bg-slate-50 text-[11px] text-slate-500">
+                            <tr>
+                                <th class="px-3.5 py-2 text-left font-semibold">Metric</th>
+                                <th class="px-3.5 py-2 text-right font-semibold">Baseline (Current)</th>
+                                <th class="px-3.5 py-2 text-right font-semibold">Simulated Deal</th>
+                                <th class="px-3.5 py-2 text-right font-semibold">Difference</th>
+                            </tr>
+                        </thead>
+                        <tbody id="simBreakdownBody" class="divide-y divide-slate-100 bg-white"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const rawSimProducts = {{ products_json|safe }} || [];
+const INITIAL_PRODUCT_ID = "{{ initial_product_id|escapejs }}";
+
+let simCatFilter = 'all';
+let selectedProduct = null;
+let simChart = null;
+let lastScenarioRows = [];
+
+function fmtMoney(v) { return fmtCurrDollar(v); }
+function fmtUnit(v) { return fmtCurrDec(v); }
+function fmtInt(v) { return Math.round(parseFloat(v) || 0).toLocaleString(); }
+
+function getFilteredProducts() {
+    const q = (document.getElementById('simProductSearch').value || '').toLowerCase().trim();
+    return rawSimProducts.filter(p => {
+        if (simCatFilter !== 'all' && p.Category !== simCatFilter) return false;
+        if (!q) return true;
+        return (p.ProductName || '').toLowerCase().includes(q)
+            || (p.ProductNumber || '').toLowerCase().includes(q)
+            || (p.Subcategory || '').toLowerCase().includes(q);
+    });
+}
+
+function setSimCat(cat) {
+    simCatFilter = cat;
+    document.querySelectorAll('.simcat-pill').forEach(btn => {
+        btn.className = btn.dataset.simcat === cat
+            ? 'simcat-pill px-2.5 py-1 rounded-full bg-coral text-white font-semibold transition'
+            : 'simcat-pill px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+    });
+    filterSimProductOptions();
+}
+
+function filterSimProductOptions(preferredId) {
+    const sel = document.getElementById('simProductSelect');
+    const items = getFilteredProducts();
+    if (!items.length) {
+        sel.innerHTML = '<option value="">No matching products</option>';
+        selectedProduct = null;
+        recalcSimulator();
+        return;
+    }
+    const targetId = String(preferredId || (selectedProduct ? selectedProduct.ProductID : items[0].ProductID));
+    sel.innerHTML = items.map(p => {
+        const list = parseFloat(p.ListPrice) || 0;
+        const cost = parseFloat(p.StandardCost) || 0;
+        const marginPct = list > 0 ? (((list - cost) / list) * 100).toFixed(0) : '0';
+        return `<option value="${p.ProductID}">${p.ProductName} (${p.Category} · ${marginPct}% margin)</option>`;
+    }).join('');
+    const found = items.find(p => String(p.ProductID) === targetId) || items[0];
+    sel.value = String(found.ProductID);
+    onSimProductChange(sel.value);
+}
+
+function onSimProductChange(prodId) {
+    selectedProduct = rawSimProducts.find(p => String(p.ProductID) === String(prodId)) || rawSimProducts[0] || null;
+    if (selectedProduct) {
+        const defaultQty = Math.min(250, Math.max(25, Math.round((parseInt(selectedProduct.UnitsSold, 10) || 100) / 10)));
+        document.getElementById('simQtyInput').value = defaultQty;
+        document.getElementById('simQtySlider').value = Math.min(500, defaultQty);
+        document.getElementById('simPricePct').value = 0;
+        document.getElementById('simDiscountPct').value = Math.min(60, +(parseFloat(selectedProduct.AvgDiscountPct) || 0).toFixed(1));
+        document.getElementById('simCostPct').value = 0;
+    }
+    recalcSimulator();
+}
+
+function pickRiskyProduct() {
+    if (!rawSimProducts.length) return;
+    setSimCat('all');
+    document.getElementById('simProductSearch').value = '';
+    const sold = rawSimProducts.filter(p => (parseInt(p.UnitsSold, 10) || 0) > 20);
+    const pool = sold.length ? sold : rawSimProducts;
+    const lowest = pool.slice().sort((a, b) => {
+        const ma = ((parseFloat(a.ListPrice) - parseFloat(a.StandardCost)) / (parseFloat(a.ListPrice) || 1));
+        const mb = ((parseFloat(b.ListPrice) - parseFloat(b.StandardCost)) / (parseFloat(b.ListPrice) || 1));
+        return ma - mb;
+    })[0];
+    if (lowest) {
+        filterSimProductOptions(lowest.ProductID);
+        document.getElementById('simDiscountPct').value = 25;
+        recalcSimulator();
+    }
+}
+
+function useHistoricalQty() {
+    if (!selectedProduct) return;
+    const hist = Math.max(1, parseInt(selectedProduct.UnitsSold, 10) || 50);
+    document.getElementById('simQtyInput').value = hist;
+    document.getElementById('simQtySlider').value = Math.min(500, hist);
+    recalcSimulator();
+}
+
+function syncQtyFromSlider(val) {
+    document.getElementById('simQtyInput').value = val;
+    recalcSimulator();
+}
+
+function syncQtyFromInput(val) {
+    const n = Math.max(1, parseInt(val, 10) || 1);
+    document.getElementById('simQtySlider').value = Math.min(500, n);
+    recalcSimulator();
+}
+
+function applySimPreset(kind) {
+    if (!selectedProduct) return;
+    if (kind === 'baseline') {
+        document.getElementById('simPricePct').value = 0;
+        document.getElementById('simDiscountPct').value = +(parseFloat(selectedProduct.AvgDiscountPct) || 0).toFixed(1);
+        document.getElementById('simCostPct').value = 0;
+    } else if (kind === 'bulk10') {
+        document.getElementById('simPricePct').value = 0;
+        document.getElementById('simDiscountPct').value = 10;
+        document.getElementById('simCostPct').value = 0;
+        document.getElementById('simQtyInput').value = 150;
+        document.getElementById('simQtySlider').value = 150;
+    } else if (kind === 'promo25') {
+        document.getElementById('simPricePct').value = 0;
+        document.getElementById('simDiscountPct').value = 25;
+        document.getElementById('simCostPct').value = 0;
+    } else if (kind === 'clearance45') {
+        document.getElementById('simPricePct').value = 0;
+        document.getElementById('simDiscountPct').value = 45;
+        document.getElementById('simCostPct').value = 0;
+    } else if (kind === 'costCut15') {
+        document.getElementById('simPricePct').value = 0;
+        document.getElementById('simDiscountPct').value = 5;
+        document.getElementById('simCostPct').value = -15;
+    }
+    recalcSimulator();
+}
+
+function recalcSimulator() {
+    if (!selectedProduct) return;
+    const basePrice = parseFloat(selectedProduct.ListPrice) || 0;
+    const baseCost = parseFloat(selectedProduct.StandardCost) || 0;
+    const baseDiscPct = parseFloat(selectedProduct.AvgDiscountPct) || 0;
+    const scrapPct = parseFloat(selectedProduct.ScrapRatePct) || 0;
+    const histUnits = parseInt(selectedProduct.UnitsSold, 10) || 0;
+
+    const priceAdj = parseFloat(document.getElementById('simPricePct').value) || 0;
+    const discPct = parseFloat(document.getElementById('simDiscountPct').value) || 0;
+    const costAdj = parseFloat(document.getElementById('simCostPct').value) || 0;
+    const qty = Math.max(1, parseInt(document.getElementById('simQtyInput').value, 10) || 1);
+
+    const simPrice = basePrice * (1 + priceAdj / 100);
+    const simCost = baseCost * (1 + costAdj / 100);
+    const simNetUnit = simPrice * (1 - discPct / 100);
+    const simUnitProfit = simNetUnit - simCost;
+
+    // Baseline totals at same order quantity using current list price, historical avg discount, and current cost
+    const baseGross = basePrice * qty;
+    const baseDisc = baseGross * (baseDiscPct / 100);
+    const baseNet = baseGross - baseDisc;
+    const baseCogs = baseCost * qty;
+    const baseProfit = baseNet - baseCogs;
+    const baseMargin = baseNet > 0 ? (baseProfit / baseNet) * 100 : 0;
+
+    // Simulated totals
+    const simGross = simPrice * qty;
+    const simDisc = simGross * (discPct / 100);
+    const simNet = simGross - simDisc;
+    const simCogs = simCost * qty;
+    const simProfit = simNet - simCogs;
+    const simMargin = simNet > 0 ? (simProfit / simNet) * 100 : 0;
+
+    // Max safe discount before selling below simulated manufacturing cost
+    const maxSafeDisc = simPrice > 0 ? Math.max(0, (1 - (simCost / simPrice)) * 100) : 0;
+
+    // Break-even units needed to equal baseline total profit (if baseline profit > 0)
+    let breakevenText = 'N/A';
+    let breakevenSub = 'Baseline profit is non-positive';
+    if (simUnitProfit <= 0) {
+        breakevenText = 'Loss / unit';
+        breakevenSub = `Losing ${fmtUnit(Math.abs(simUnitProfit))} per unit sold`;
+    } else if (baseProfit > 0) {
+        const beUnits = Math.ceil(baseProfit / simUnitProfit);
+        const extra = beUnits - qty;
+        breakevenText = fmtInt(beUnits) + ' units';
+        breakevenSub = extra > 0
+            ? `Need +${fmtInt(extra)} extra units vs. ${fmtInt(qty)}`
+            : (extra < 0 ? `${fmtInt(Math.abs(extra))} fewer units needed` : 'Matches baseline volume');
+    }
+
+    // Update left baseline facts & labels
+    document.getElementById('simBasePrice').textContent = fmtUnit(basePrice);
+    document.getElementById('simBaseCost').textContent = fmtUnit(baseCost);
+    document.getElementById('simBaseUnits').textContent = fmtInt(histUnits);
+    document.getElementById('simPricePctLabel').textContent = (priceAdj > 0 ? '+' : '') + priceAdj + '%';
+    document.getElementById('simNewPriceLabel').textContent = fmtUnit(simPrice);
+    document.getElementById('simDiscountLabel').textContent = discPct.toFixed(1) + '%';
+    document.getElementById('simSafeHint').textContent = `(max safe: ${maxSafeDisc.toFixed(1)}%)`;
+    document.getElementById('simCostPctLabel').textContent = (costAdj > 0 ? '+' : '') + costAdj + '%';
+    document.getElementById('simNewCostLabel').textContent = fmtUnit(simCost);
+    document.getElementById('simSelectedSkuTag').textContent = `${selectedProduct.ProductName} · ${selectedProduct.ProductNumber || ''} (${fmtInt(qty)} units)`;
+    document.getElementById('simChartSubtitle').textContent = `${selectedProduct.ProductName} — ${fmtInt(qty)} units${scrapPct > 0 ? ` · historical scrap rate: ${scrapPct.toFixed(1)}%` : ''}`;
+
+    // Traffic-light Verdict Banner
+    const banner = document.getElementById('simVerdictBanner');
+    const icon = document.getElementById('simVerdictIcon');
+    const title = document.getElementById('simVerdictTitle');
+    const pill = document.getElementById('simVerdictMarginPill');
+    const body = document.getElementById('simVerdictBody');
+
+    pill.textContent = `${simMargin.toFixed(1)}% margin`;
+    if (simUnitProfit <= 0) {
+        banner.className = 'p-4 rounded-xl border border-rose-200 bg-rose-50/90 shadow-sm flex items-start gap-3 transition';
+        icon.className = 'w-9 h-9 rounded-lg bg-rose-600 text-white flex items-center justify-center shrink-0 font-bold text-sm';
+        icon.textContent = '!';
+        title.className = 'text-sm font-bold text-rose-900';
+        title.textContent = 'Losing Money — Discount Exceeds Safe Limit';
+        pill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums bg-rose-100 text-rose-800 border border-rose-200';
+        body.className = 'text-xs mt-1 leading-relaxed text-rose-800';
+        body.textContent = `At ${discPct.toFixed(1)}% off (${fmtUnit(simNetUnit)} net/unit), you lose ${fmtUnit(Math.abs(simUnitProfit))} on every unit sold (${fmtMoney(simProfit)} total). Keep discount at or below ${maxSafeDisc.toFixed(1)}% to stay profitable.`;
+    } else if (simMargin < 15) {
+        banner.className = 'p-4 rounded-xl border border-purple-200 bg-purple-50/80 shadow-sm flex items-start gap-3 transition';
+        icon.className = 'w-9 h-9 rounded-lg bg-purple-600 text-white flex items-center justify-center shrink-0 font-bold text-sm';
+        icon.textContent = '⚠';
+        title.className = 'text-sm font-bold text-purple-900';
+        title.textContent = 'Thin Margin — Proceed with Caution';
+        pill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums bg-purple-100 text-purple-800 border border-purple-200';
+        body.className = 'text-xs mt-1 leading-relaxed text-purple-800';
+        body.textContent = `This deal earns ${fmtUnit(simUnitProfit)} per unit (${fmtMoney(simProfit)} total), leaving only ${(maxSafeDisc - discPct).toFixed(1)}% discount headroom before reaching break-even cost.`;
+    } else {
+        banner.className = 'p-4 rounded-xl border border-emerald-200 bg-emerald-50/80 shadow-sm flex items-start gap-3 transition';
+        icon.className = 'w-9 h-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 font-bold text-sm';
+        icon.textContent = '✓';
+        title.className = 'text-sm font-bold text-emerald-900';
+        title.textContent = 'Safe & Profitable Deal';
+        pill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums bg-emerald-100 text-emerald-800 border border-emerald-200';
+        body.className = 'text-xs mt-1 leading-relaxed text-emerald-800';
+        body.textContent = `Healthy margin! Each unit earns ${fmtUnit(simUnitProfit)} (${fmtMoney(simProfit)} total profit across ${fmtInt(qty)} units) with ${(maxSafeDisc - discPct).toFixed(1)}% safety buffer above unit cost.`;
+    }
+
+    // Update KPI cards
+    const revDelta = simNet - baseNet;
+    const profDelta = simProfit - baseProfit;
+    document.getElementById('simKpiRev').textContent = fmtMoney(simNet);
+    document.getElementById('simKpiRevDelta').textContent = `vs. baseline: ${revDelta >= 0 ? '+' : ''}${fmtMoney(revDelta)}`;
+    const profEl = document.getElementById('simKpiProfit');
+    profEl.textContent = fmtMoney(simProfit);
+    profEl.className = `text-lg font-bold tabular-nums break-words mt-1.5 ${simProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'}`;
+    document.getElementById('simKpiProfitDelta').textContent = `vs. baseline: ${profDelta >= 0 ? '+' : ''}${fmtMoney(profDelta)}`;
+    document.getElementById('simKpiMaxDisc').textContent = `${maxSafeDisc.toFixed(1)}%`;
+    document.getElementById('simKpiBreakeven').textContent = breakevenText;
+    document.getElementById('simKpiBreakevenSub').textContent = breakevenSub;
+
+    // Breakdown Table
+    const rows = [
+        { metric: 'Unit Selling Price (Before Discount)', base: fmtUnit(basePrice), sim: fmtUnit(simPrice), diff: (simPrice - basePrice >= 0 ? '+' : '') + fmtUnit(simPrice - basePrice) },
+        { metric: 'Net Realized Price / Unit', base: fmtUnit(basePrice * (1 - baseDiscPct / 100)), sim: fmtUnit(simNetUnit), diff: (simNetUnit - basePrice * (1 - baseDiscPct / 100) >= 0 ? '+' : '') + fmtUnit(simNetUnit - basePrice * (1 - baseDiscPct / 100)) },
+        { metric: 'Gross Deal Value', base: fmtMoney(baseGross), sim: fmtMoney(simGross), diff: (simGross - baseGross >= 0 ? '+' : '') + fmtMoney(simGross - baseGross) },
+        { metric: 'Discount Given', base: fmtMoney(baseDisc), sim: fmtMoney(simDisc), diff: (simDisc - baseDisc >= 0 ? '+' : '') + fmtMoney(simDisc - baseDisc) },
+        { metric: 'Net Revenue', base: fmtMoney(baseNet), sim: fmtMoney(simNet), diff: (revDelta >= 0 ? '+' : '') + fmtMoney(revDelta) },
+        { metric: 'Manufacturing Cost (COGS)', base: fmtMoney(baseCogs), sim: fmtMoney(simCogs), diff: (simCogs - baseCogs >= 0 ? '+' : '') + fmtMoney(simCogs - baseCogs) },
+        { metric: 'Projected Net Profit', base: fmtMoney(baseProfit), sim: fmtMoney(simProfit), diff: (profDelta >= 0 ? '+' : '') + fmtMoney(profDelta), highlight: true },
+        { metric: 'Realized Margin %', base: `${baseMargin.toFixed(1)}%`, sim: `${simMargin.toFixed(1)}%`, diff: `${simMargin - baseMargin >= 0 ? '+' : ''}${(simMargin - baseMargin).toFixed(1)}%`, highlight: true },
+    ];
+    lastScenarioRows = rows;
+    document.getElementById('simBreakdownBody').innerHTML = rows.map(r => `
+        <tr class="${r.highlight ? 'bg-slate-50/70 font-semibold' : 'hover:bg-slate-50/60'}">
+            <td class="px-3.5 py-2 text-slate-800">${r.metric}</td>
+            <td class="px-3.5 py-2 text-right font-mono text-slate-600">${r.base}</td>
+            <td class="px-3.5 py-2 text-right font-mono text-slate-900">${r.sim}</td>
+            <td class="px-3.5 py-2 text-right font-mono text-slate-700">${r.diff}</td>
+        </tr>
+    `).join('');
+
+    renderSimChart({ baseGross, baseDisc, baseCogs, baseProfit, simGross, simDisc, simCogs, simProfit });
+}
+
+function renderSimChart(m) {
+    const canvas = document.getElementById('simComparisonChart');
+    if (!canvas || typeof Chart === 'undefined') return;
+    if (simChart) simChart.destroy();
+    const toC = v => +(toCurr(v)).toFixed(2);
+    const baseData = [toC(m.baseGross), toC(m.baseDisc), toC(m.baseCogs), toC(m.baseProfit)];
+    const simData = [toC(m.simGross), toC(m.simDisc), toC(m.simCogs), toC(m.simProfit)];
+    const hasNeg = [...baseData, ...simData].some(v => v < 0);
+
+    simChart = new Chart(canvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+            labels: ['Gross Sales', 'Discount Given', 'Manufacturing COGS', 'Net Profit'],
+            datasets: [
+                {
+                    label: 'Baseline',
+                    data: baseData,
+                    backgroundColor: themeColor('neutral'),
+                    borderRadius: 5
+                },
+                {
+                    label: 'Simulated Deal',
+                    data: simData,
+                    backgroundColor: [
+                        themeColor('primary'),
+                        themeColor('warning'),
+                        themeColor('anchor'),
+                        m.simProfit >= 0 ? themeColor('positive') : themeColor('negative')
+                    ],
+                    borderRadius: 5
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            plugins: {
+                legend: { position: 'top', labels: { boxWidth: 10, font: { size: 11 } } },
+                tooltip: {
+                    callbacks: {
+                        label: c => `${c.dataset.label}: ${currSymbol()}${Math.round(c.parsed.y).toLocaleString()}`
+                    }
+                }
+            },
+            scales: {
+                x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+                y: {
+                    beginAtZero: !hasNeg,
+                    grid: {
+                        color: c => (hasNeg && c.tick && c.tick.value === 0) ? '#64748B' : themeColor('grid'),
+                        lineWidth: c => (hasNeg && c.tick && c.tick.value === 0) ? 1.5 : 1
+                    },
+                    ticks: {
+                        font: { size: 10 },
+                        callback: v => {
+                            const abs = Math.abs(v);
+                            const sign = v < 0 ? '-' : '';
+                            if (abs >= 1e6) return sign + currSymbol() + (abs / 1e6).toFixed(1) + 'M';
+                            if (abs >= 1e3) return sign + currSymbol() + Math.round(abs / 1e3) + 'K';
+                            return sign + currSymbol() + Math.round(abs);
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
+
+function exportSimulatorScenarioCsv() {
+    if (!lastScenarioRows.length || typeof exportRowsToCsv !== 'function') return;
+    exportRowsToCsv({
+        module: 'simulator',
+        tab: selectedProduct ? selectedProduct.ProductName : 'scenario',
+        columns: [
+            { key: 'metric', label: 'Metric' },
+            { key: 'base', label: 'Baseline' },
+            { key: 'sim', label: 'Simulated Deal' },
+            { key: 'diff', label: 'Difference' },
+        ],
+        rows: lastScenarioRows,
+    });
+}
+
+window.onCurrencyChange = () => {
+    recalcSimulator();
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+    filterSimProductOptions(INITIAL_PRODUCT_ID || null);
+});
+</script>
+{% endblock %}

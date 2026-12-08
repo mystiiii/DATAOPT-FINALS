@@ -13,7 +13,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 from governance.models import log_audit_event
 from .decorators import role_required
-from .models import UserProfile, Role, ColorScheme
+from .models import UserProfile, Role, ColorScheme, SavedColorPreset
 
 
 def _sync_user_role_and_group(target_user, role_value, department_value):
@@ -326,7 +326,7 @@ def _get_or_create_profile(user):
 
 @login_required
 def settings_view(request):
-    """Settings tab accessible to all authenticated roles for personal color scheme customization."""
+    """Settings tab accessible to all authenticated roles for personal color scheme customization & named presets."""
     profile = _get_or_create_profile(request.user)
 
     if request.method == 'POST':
@@ -334,16 +334,55 @@ def settings_view(request):
         if action == 'reset':
             profile.color_scheme = ColorScheme.SLATE_BLUE
             profile.custom_colors = {}
-            profile.save(update_fields=['color_scheme', 'custom_colors'])
+            profile.active_preset = None
+            profile.save(update_fields=['color_scheme', 'custom_colors', 'active_preset'])
             messages.success(request, 'Color scheme reset to Classic Slate default.')
             return redirect('settings')
 
+        if action == 'delete_preset':
+            preset_id = request.POST.get('preset_id')
+            preset = SavedColorPreset.objects.filter(pk=preset_id, user=request.user).first()
+            if preset:
+                deleted_name = preset.name
+                was_active = (profile.active_preset_id == preset.pk)
+                preset.delete()
+                if was_active:
+                    profile.color_scheme = ColorScheme.SLATE_BLUE
+                    profile.custom_colors = {}
+                    profile.active_preset = None
+                    profile.save(update_fields=['color_scheme', 'custom_colors', 'active_preset'])
+                messages.success(request, f'Removed saved color preset "{deleted_name}".')
+            else:
+                messages.error(request, 'Saved color preset not found.')
+            return redirect('settings')
+
         scheme = (request.POST.get('color_scheme') or ColorScheme.CUSTOM).strip()
+
+        # Selecting an existing saved custom preset card directly
+        if scheme.startswith('saved:'):
+            raw_id = scheme.split(':', 1)[1].strip()
+            preset = SavedColorPreset.objects.filter(pk=raw_id, user=request.user).first() if raw_id.isdigit() else None
+            if not preset:
+                messages.error(request, 'Saved color preset could not be found.')
+                return redirect('settings')
+            merged = dict(DEFAULT_CUSTOM_COLORS)
+            merged.update(_sanitize_custom_colors(preset.colors))
+            profile.color_scheme = ColorScheme.CUSTOM
+            profile.custom_colors = merged
+            profile.active_preset = preset
+            profile.save(update_fields=['color_scheme', 'custom_colors', 'active_preset'])
+            messages.success(request, f'Applied saved color scheme "{preset.name}".')
+            return redirect('settings')
+
         if scheme not in ColorScheme.values:
             messages.error(request, 'Invalid color scheme selection.')
             return redirect('settings')
 
         if scheme == ColorScheme.CUSTOM:
+            preset_name = (request.POST.get('preset_name') or '').strip()[:60]
+            if not preset_name:
+                messages.error(request, 'Please give your custom color scheme a name before saving.')
+                return redirect('settings')
             raw_colors = {k: request.POST.get(f'color_{k}', '') for k in CUSTOM_COLOR_KEYS}
             cleaned = _sanitize_custom_colors(raw_colors)
             if not cleaned:
@@ -351,13 +390,23 @@ def settings_view(request):
                 return redirect('settings')
             merged = dict(DEFAULT_CUSTOM_COLORS)
             merged.update(cleaned)
+            saved_preset, _ = SavedColorPreset.objects.update_or_create(
+                user=request.user,
+                name=preset_name,
+                defaults={'colors': merged},
+            )
             profile.color_scheme = ColorScheme.CUSTOM
             profile.custom_colors = merged
-        else:
-            profile.color_scheme = scheme
-            profile.custom_colors = {}
+            profile.active_preset = saved_preset
+            profile.save(update_fields=['color_scheme', 'custom_colors', 'active_preset'])
+            messages.success(request, f'Saved "{saved_preset.name}" to your quick starting presets and applied it.')
+            return redirect('settings')
 
-        profile.save(update_fields=['color_scheme', 'custom_colors'])
+        # Built-in preset selected
+        profile.color_scheme = scheme
+        profile.custom_colors = {}
+        profile.active_preset = None
+        profile.save(update_fields=['color_scheme', 'custom_colors', 'active_preset'])
         messages.success(request, 'Your color scheme preferences have been saved.')
         return redirect('settings')
 
@@ -365,9 +414,22 @@ def settings_view(request):
     if isinstance(profile.custom_colors, dict):
         effective_custom.update(_sanitize_custom_colors(profile.custom_colors))
 
+    saved_presets = list(SavedColorPreset.objects.filter(user=request.user))
+    saved_presets_payload = [
+        {
+            'id': p.pk,
+            'name': p.name,
+            'colors': {**DEFAULT_CUSTOM_COLORS, **_sanitize_custom_colors(p.colors)},
+        }
+        for p in saved_presets
+    ]
+
     return render(request, 'accounts/settings.html', {
         'profile': profile,
         'effective_custom_colors': effective_custom,
+        'saved_presets': saved_presets,
+        'saved_presets_json': saved_presets_payload,
+        'active_preset_id': profile.active_preset_id,
     })
 
 

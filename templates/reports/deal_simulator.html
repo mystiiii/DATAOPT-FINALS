@@ -103,9 +103,9 @@
                         <label for="simDiscountPct" class="font-semibold text-slate-700">Deal / promo discount</label>
                         <span class="font-mono font-bold text-slate-900"><span id="simDiscountLabel">0%</span> <span id="simSafeHint" class="text-[10px] font-normal text-slate-400">(max safe: 0%)</span></span>
                     </div>
-                    <input type="range" id="simDiscountPct" min="0" max="60" step="0.5" value="0" oninput="recalcSimulator()" class="w-full accent-coral cursor-pointer">
+                    <input type="range" id="simDiscountPct" min="0" max="75" step="0.5" value="0" oninput="recalcSimulator()" class="w-full accent-coral cursor-pointer">
                     <div class="flex justify-between text-[10px] text-slate-400">
-                        <span>0%</span><span>20%</span><span>40%</span><span>60%</span>
+                        <span>0%</span><span>25%</span><span>50%</span><span>75%</span>
                     </div>
                 </div>
 
@@ -139,7 +139,7 @@
                     <div class="flex flex-wrap gap-1.5 text-[11px]">
                         <button type="button" onclick="applySimPreset('bulk10')" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:border-coral hover:text-coral transition font-medium">10% Bulk Deal</button>
                         <button type="button" onclick="applySimPreset('promo25')" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:border-coral hover:text-coral transition font-medium">25% Flash Sale</button>
-                        <button type="button" onclick="applySimPreset('clearance45')" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:border-coral hover:text-coral transition font-medium">45% Clearance Test</button>
+                        <button type="button" onclick="applySimPreset('clearanceLoss')" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:border-coral hover:text-coral transition font-medium">Clearance Loss Test</button>
                         <button type="button" onclick="applySimPreset('costCut15')" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:border-coral hover:text-coral transition font-medium">-15% Cost Savings</button>
                     </div>
                 </div>
@@ -344,9 +344,13 @@ function applySimPreset(kind) {
         document.getElementById('simPricePct').value = 0;
         document.getElementById('simDiscountPct').value = 25;
         document.getElementById('simCostPct').value = 0;
-    } else if (kind === 'clearance45') {
+    } else if (kind === 'clearanceLoss' || kind === 'clearance45') {
+        const listP = parseFloat(selectedProduct.ListPrice) || 0;
+        const unitC = parseFloat(selectedProduct.StandardCost) || 0;
+        const safeCeiling = listP > 0 ? Math.max(0, (1 - (unitC / listP)) * 100) : 45;
+        const lossDisc = Math.min(75, Math.max(55, Math.ceil(safeCeiling + 5)));
         document.getElementById('simPricePct').value = 0;
-        document.getElementById('simDiscountPct').value = 45;
+        document.getElementById('simDiscountPct').value = lossDisc;
         document.getElementById('simCostPct').value = 0;
     } else if (kind === 'costCut15') {
         document.getElementById('simPricePct').value = 0;
